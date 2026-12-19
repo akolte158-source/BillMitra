@@ -20,7 +20,7 @@ This is a functioning development foundation, not a production-complete accounti
 1. Install Node.js 20+ and dependencies with `npm install` in both `backend` and `frontend`.
 2. The D1 database/account identifiers are already set in `backend/wrangler.jsonc`. Local Wrangler uses a simulated D1; it does not connect to your remote account.
 3. Keep `backend/.dev.vars` local and untracked. Set a random `SESSION_SECRET` (at least 32 characters). Add Resend test credentials (`RESEND_API_KEY`, `EMAIL_FROM`) to enable verification/password reset email delivery. Add Razorpay test credentials only if testing the gateway.
-4. Apply all migrations (including the D1-backed revocable authentication sessions) with `npm run db:migrate:local`, then run the backend with `npm run dev`.
+4. Run the backend with `npm run dev`. Startup applies pending migrations to Wrangler's local D1 emulator before listening. `npm run db:migrate:local` remains available to apply migrations manually.
 5. From `frontend`, run `npm install` and `npm run dev`. Vite proxies `/api` requests to `http://localhost:8787`.
 
 ## Frontend API configuration
