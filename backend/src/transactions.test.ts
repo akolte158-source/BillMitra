@@ -84,7 +84,7 @@ function transactionEnvironment(options: { insufficientStock?: boolean } = {}) {
     FILES: {} as R2Bucket,
     CACHE: {} as KVNamespace,
     SESSION_SECRET: secret,
-    APP_ORIGIN: "http://localhost:5173",
+    APP_ORIGIN: "https://billmitra-lm54.onrender.com",
   } as Env;
   return { env, statements };
 }

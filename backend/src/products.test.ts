@@ -65,7 +65,7 @@ function productEnvironment() {
     delete: async (key: string) => { statements.push({ query: "R2 DELETE", params: [key] }); },
   } as unknown as R2Bucket;
   return {
-    env: { DB: db, FILES: files, SESSION_SECRET: secret, APP_ORIGIN: "http://localhost:5173" } as Env,
+    env: { DB: db, FILES: files, SESSION_SECRET: secret, APP_ORIGIN: "https://billmitra-lm54.onrender.com" } as Env,
     statements,
   };
 }

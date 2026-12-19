@@ -46,7 +46,7 @@ function authEnvironment(user: Record<string, unknown>) {
     delete: async () => undefined,
   } as unknown as KVNamespace;
   return {
-    env: { DB: db, CACHE: cache, SESSION_SECRET: "test-session-secret-that-is-long-enough", APP_ORIGIN: "http://localhost:5173" } as Env,
+    env: { DB: db, CACHE: cache, SESSION_SECRET: "test-session-secret-that-is-long-enough", APP_ORIGIN: "https://billmitra-lm54.onrender.com" } as Env,
   };
 }
 
@@ -102,7 +102,7 @@ function registrationEnvironment() {
     delete: async (key: string) => { cacheValues.delete(key); },
   } as unknown as KVNamespace;
   return {
-    env: { DB: db, CACHE: cache, SESSION_SECRET: "test-session-secret-that-is-long-enough", APP_ORIGIN: "http://localhost:5173" } as Env,
+    env: { DB: db, CACHE: cache, SESSION_SECRET: "test-session-secret-that-is-long-enough", APP_ORIGIN: "https://billmitra-lm54.onrender.com" } as Env,
     registeredUsers,
   };
 }
@@ -154,7 +154,7 @@ async function passwordResetEnvironment(token: string) {
   } as unknown as D1Database;
   return {
     user,
-    env: { DB: db, SESSION_SECRET: "test-session-secret-that-is-long-enough", APP_ORIGIN: "http://localhost:5173" } as Env,
+    env: { DB: db, SESSION_SECRET: "test-session-secret-that-is-long-enough", APP_ORIGIN: "https://billmitra-lm54.onrender.com" } as Env,
   };
 }
 

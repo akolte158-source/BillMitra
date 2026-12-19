@@ -29,7 +29,7 @@
     }
   ],
   "vars": {
-    "APP_ORIGIN": "http://localhost:5173",
+    "APP_ORIGIN": "https://billmitra-lm54.onrender.com",
     "RAZORPAY_KEY_ID": ""
   }
 }

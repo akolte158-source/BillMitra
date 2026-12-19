@@ -1,4 +1,4 @@
-APP_ORIGIN=http://localhost:5173
+APP_ORIGIN=https://billmitra-lm54.onrender.com
 SESSION_SECRET=replace-with-a-random-secret-at-least-32-characters
 RAZORPAY_KEY_ID=rzp_test_your_key_id
 RAZORPAY_KEY_SECRET=your_test_key_secret
