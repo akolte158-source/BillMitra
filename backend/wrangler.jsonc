@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kolte-business-hub-api",
+  "account_id": "9516d52f2c70b9bbccdadde43c1d535d",
+  "main": "src/index.ts",
+  "compatibility_date": "2024-12-18",
+  "compatibility_flags": ["nodejs_compat"],
+  "limits": {
+    "cpu_ms": 1000
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kolte-business-hub",
+      "database_id": "b50218e9-a586-45e6-a0f8-f498c6adc25b",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "FILES",
+      "bucket_name": "kolte-business-hub-files"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "CACHE",
+      "id": "REPLACE_WITH_KV_NAMESPACE_ID"
+    }
+  ],
+  "vars": {
+    "APP_ORIGIN": "http://localhost:5173",
+    "RAZORPAY_KEY_ID": ""
+  }
+}
