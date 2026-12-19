@@ -23,6 +23,16 @@ This is a functioning development foundation, not a production-complete accounti
 4. Apply all migrations (including the D1-backed revocable authentication sessions) with `npm run db:migrate:local`, then run the backend with `npm run dev`.
 5. From `frontend`, run `npm install` and `npm run dev`. Vite proxies `/api` requests to `http://localhost:8787`.
 
+## Frontend API configuration
+
+The frontend sends all API requests through `VITE_API_BASE_URL` and includes browser credentials for cookie-based sessions. For local development, `frontend/.env.example` uses `/api`; the Vite development server proxies that path to the local Wrangler server on port 8787. The frontend dev-server address is not an API URL.
+
+For the current Render setup, `frontend/.env.production` sets `VITE_API_BASE_URL=/api` and `API_PROXY_TARGET=https://billmitra-1.onrender.com`. Vite preview proxies same-origin `/api` requests to that backend service, while local development continues to proxy `/api` to `http://localhost:8787`. Set or override these variables in the frontend host's production environment when changing service URLs. Do not set the frontend URL as the API proxy target.
+
+The API allows credentialed CORS requests only from the exact `APP_ORIGIN`; the configured Render backend returned a healthy `/api/health` response and allowed the frontend origin in its CORS preflight. The session cookie is `Secure`, `HttpOnly`, and `SameSite=Lax`. The Render frontend and API hostnames are cross-site, so the same-origin `/api` preview proxy is needed for cookie sessions. Keep `APP_ORIGIN` set to the browser-visible frontend origin.
+
+The Render backend currently starts Wrangler in local development mode, which simulates D1, R2, and KV rather than using durable Cloudflare resources. Do not use that Render API as a production data store; deploy the backend Worker with its configured Cloudflare bindings for production. The Render proxy target can then be changed to a same-origin proxy or replaced with a custom-domain route to that Worker.
+
 On an empty database, the app offers first-run business/store/owner setup. Public registration is at `/register`. Login accepts `{ "email": "...", "password": "...", "rememberMe": true }` at `POST /api/auth/login`; the session is returned only as a `Secure`, `HttpOnly`, `SameSite=Lax` cookie. Remembered sessions expire after 30 days; standard sessions after 12 hours. Reset requests only work for verified email addresses. Configure Resend locally to receive verification and reset links; without mail configuration, account creation/login still work but email verification and password recovery cannot complete. The frontend stores no session token. There is no default credential.
 
 New passwords use bcrypt (12 rounds), with a maximum of 72 UTF-8 bytes. Existing PBKDF2 hashes upgrade to bcrypt after successful sign-in when the password fits that limit. The Worker CPU budget is set to 1,000 ms for password hashing; deploy on a Workers plan that supports that CPU limit.
