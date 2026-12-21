@@ -15,6 +15,7 @@ export const requireSession = createMiddleware<{ Bindings: Env; Variables: { ses
     c.req.path === "/api/auth/setup" ||
     c.req.path === "/api/auth/setup-status" ||
     c.req.path === "/api/health" ||
+    c.req.path === "/api/v1/health" ||
     c.req.path === "/api/payments/webhooks/razorpay"
   ) return next();
   const cookieToken = c.req.header("Cookie")?.split(";")

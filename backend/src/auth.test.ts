@@ -159,6 +159,32 @@ async function passwordResetEnvironment(token: string) {
 }
 
 describe("cookie authentication flow", () => {
+  it("validates and stores public contact inquiries", async () => {
+    const { env } = registrationEnvironment();
+    const invalid = await app.request("/api/contact-inquiries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fullName: "A", email: "bad", phone: "x", subject: "", message: "short" }),
+    }, env);
+    expect(invalid.status).toBe(400);
+
+    const valid = await app.request("/api/contact-inquiries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fullName: "Test Customer",
+        businessName: "Test Store",
+        email: "test.customer@example.com",
+        phone: "9691889878",
+        subject: "BillMitra demo",
+        businessType: "Retail",
+        message: "Please share information about BillMitra.",
+      }),
+    }, env);
+    expect(valid.status).toBe(201);
+    expect(await valid.json()).toMatchObject({ message: expect.stringContaining("submitted successfully") });
+  });
+
   it("creates a bcrypt-backed account and rejects duplicate email registration", async () => {
     const { env, registeredUsers } = registrationEnvironment();
     const payload = { fullName: "New Account", email: "New.User@example.com", password: "correct horse battery staple" };

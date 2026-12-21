@@ -1,10 +1,11 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { drizzle } from "drizzle-orm/d1";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { customers, invoices, payments, paymentWebhookEvents, products, users } from "./db/schema";
 import { hashPassword, requireSession, type Session, verifyPassword } from "./security/session";
 import transactionsApi from "./transactions";
+import accountingApi from "./accounting";
 
 export interface Env {
   DB: D1Database;
@@ -20,6 +21,7 @@ export interface Env {
 }
 
 type Variables = { session: Session };
+type AppContext = Context<{ Bindings: Env; Variables: Variables }>;
 const app = new Hono<{ Bindings: Env; Variables: Variables }>();
 const maxProductImages = 5;
 const maxProductImageBytes = 5 * 1024 * 1024;
@@ -30,7 +32,21 @@ const productImageTypes: Record<string, string> = {
 };
 
 app.use("/api/*", cors({ origin: (origin, c) => origin === c.env.APP_ORIGIN ? origin : null, credentials: true, allowHeaders: ["Content-Type", "Authorization", "Idempotency-Key"], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] }));
-app.get("/api/health", (c) => c.json({ status: "ok" }));
+const healthCheck = async (c: AppContext) => {
+  try {
+    const result = await c.env.DB.prepare("SELECT 1 AS connected").first<{ connected: number }>();
+    if (result?.connected !== 1) {
+      console.error("D1 health check did not return the expected result.");
+      return c.json({ status: "degraded", database: { status: "unavailable" } }, 503);
+    }
+    return c.json({ status: "ok", database: { status: "connected" } });
+  } catch (cause) {
+    console.error("D1 health check failed.", cause);
+    return c.json({ status: "degraded", database: { status: "unavailable" } }, 503);
+  }
+};
+app.get("/api/health", healthCheck);
+app.get("/api/v1/health", healthCheck);
 app.use("/api/*", async (c, next) => {
   const method = c.req.method.toUpperCase();
   if (["GET", "HEAD", "OPTIONS"].includes(method) || c.req.path === "/api/payments/webhooks/razorpay") return next();
@@ -112,7 +128,7 @@ app.post("/api/auth/register", async (c) => {
   if (emailConfigured) {
     const verification = await createEmailVerification(c.env.DB, userId);
     try {
-      await sendEmail(c.env, email, "Verify your Kolte Business Hub email",
+      await sendEmail(c.env, email, "Verify your BillMitra email",
         `<p>Hello ${escapeHtml(fullName)},</p><p><a href="${new URL("/verify-email", c.env.APP_ORIGIN)}?token=${encodeURIComponent(verification.token)}">Verify your email address</a></p><p>This link expires in 24 hours.</p>`);
       verificationEmailSent = true;
     } catch (cause) {
@@ -163,7 +179,7 @@ app.post("/api/auth/resend-verification", async (c) => {
   if (user?.active && !user.emailVerifiedAt) {
     const verification = await createEmailVerification(c.env.DB, user.id);
     try {
-      await sendEmail(c.env, email, "Verify your Kolte Business Hub email",
+      await sendEmail(c.env, email, "Verify your BillMitra email",
         `<p>Hello ${escapeHtml(user.name)},</p><p><a href="${new URL("/verify-email", c.env.APP_ORIGIN)}?token=${encodeURIComponent(verification.token)}">Verify your email address</a></p><p>This link expires in 24 hours.</p>`);
     } catch (cause) {
       console.error("Email verification delivery failed", cause);
@@ -185,7 +201,7 @@ app.post("/api/auth/forgot-password", async (c) => {
   if (user?.active && user.emailVerifiedAt) {
     const reset = await createPasswordReset(c.env.DB, user.id);
     try {
-      await sendEmail(c.env, email, "Reset your Kolte Business Hub password",
+      await sendEmail(c.env, email, "Reset your BillMitra password",
         `<p>Hello ${escapeHtml(user.name)},</p><p><a href="${new URL("/reset-password", c.env.APP_ORIGIN)}?token=${encodeURIComponent(reset.token)}">Reset your password</a></p><p>This link expires in 30 minutes. If you did not request this, ignore this email.</p>`);
     } catch (cause) {
       console.error("Password recovery email delivery failed", cause);
@@ -263,8 +279,46 @@ app.post("/api/auth/setup", async (c) => {
   return c.json({ authenticated: true, user: { id: user.id, name: user.name, role: user.role } }, 201);
 });
 
+app.post("/api/contact-inquiries", async (c) => {
+  const body = await c.req.json<{ fullName?: string; businessName?: string; email?: string; phone?: string; subject?: string; businessType?: string; message?: string }>();
+  const fullName = body.fullName?.trim() ?? "";
+  const businessName = body.businessName?.trim() ?? "";
+  const email = body.email?.trim().toLowerCase() ?? "";
+  const phone = body.phone?.trim() ?? "";
+  const subject = body.subject?.trim() ?? "";
+  const businessType = body.businessType?.trim() ?? "";
+  const message = body.message?.trim() ?? "";
+  if (fullName.length < 2 || fullName.length > 120 || !isValidEmail(email) ||
+      phone.length < 7 || phone.length > 20 || subject.length < 2 || subject.length > 160 ||
+      message.length < 10 || message.length > 5000) {
+    return c.json({ error: "Enter valid contact details and a message of at least 10 characters." }, 400);
+  }
+  if (!/^[0-9+() -]+$/.test(phone)) return c.json({ error: "Enter a valid phone number." }, 400);
+  const ip = c.req.header("CF-Connecting-IP") ?? "unknown";
+  const rateKey = `contact:${await sha256Hex(`${ip}:${email}`)}`;
+  if (!(await allowAttempt(c.env, rateKey, 5, 3600))) {
+    return c.json({ error: "Too many inquiries from this address. Try again later." }, 429);
+  }
+  const id = crypto.randomUUID();
+  const now = Date.now();
+  await c.env.DB.prepare(
+    "INSERT INTO contact_inquiries (id, full_name, business_name, email, phone, subject, business_type, message, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?)",
+  ).bind(id, fullName, businessName || null, email, phone, subject, businessType || null, message, now, now).run();
+  return c.json({ id, message: "Thank you. Your inquiry was submitted successfully." }, 201);
+});
+
 app.use("/api/*", requireSession);
 app.route("/api", transactionsApi);
+app.route("/api", accountingApi);
+
+app.get("/api/contact-inquiries", async (c) => {
+  const session = c.get("session");
+  if (!["owner", "admin"].includes(session.role)) return c.json({ error: "Administrator access required." }, 403);
+  const result = await c.env.DB.prepare(
+    "SELECT id, full_name, business_name, email, phone, subject, business_type, message, status, created_at FROM contact_inquiries ORDER BY created_at DESC LIMIT 500",
+  ).all();
+  return c.json({ records: result.results ?? [] });
+});
 
 app.get("/api/auth/session", async (c) => {
   const session = c.get("session");

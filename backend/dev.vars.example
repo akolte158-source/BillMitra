@@ -1,7 +1,7 @@
-APP_ORIGIN=https://billmitra-lm54.onrender.com
+APP_ORIGIN=http://localhost:5173
 SESSION_SECRET=replace-with-a-random-secret-at-least-32-characters
 RAZORPAY_KEY_ID=rzp_test_your_key_id
 RAZORPAY_KEY_SECRET=your_test_key_secret
 RAZORPAY_WEBHOOK_SECRET=your_webhook_secret
 RESEND_API_KEY=re_your_resend_test_key
-EMAIL_FROM=Kolte Business Hub <no-reply@example.com>
+EMAIL_FROM=BillMitra <no-reply@example.com>

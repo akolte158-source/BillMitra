@@ -1,19 +1,23 @@
-# Kolte Business Hub
+# BillMitra
 
-Kolte Business Hub is scaffolded as a React/Vite frontend and a Hono API on Cloudflare Workers. Cloudflare D1 is the relational source of truth; Drizzle ORM is used for application queries. D1 migrations are in `backend/migrations/`. R2 is bound for private file storage and KV is reserved for non-financial caching.
+BillMitra is scaffolded as a React/Vite frontend and a Hono API on Cloudflare Workers. Cloudflare D1 is the relational source of truth; Drizzle ORM is used for application queries. D1 migrations are in `backend/migrations/`. R2 is bound for private file storage and KV is reserved for non-financial caching.
+
+The public website is split into JSX pages under `frontend/src/pages/public/` and shares `frontend/src/components/layout/PublicLayout.jsx`. Public routes are `/`, `/features`, `/solutions`, `/pricing`, `/about`, and `/contact`; route resolution is maintained in `frontend/src/routes/routeConfig.js`. Pricing deliberately shows contact-for-current-pricing until configured amounts are available. Contact form submissions use the backend inquiry endpoint.
 
 ## Working modules
 
-- D1 schema and migrations cover business/store records, products, customers/suppliers, sales/purchases, invoices, payments, accounting, GST, subscriptions, audit, and notifications.
+- D1 schema and migrations cover business/store records, products, customers/suppliers, sales/purchases, invoices, payments, accounting, GST, subscriptions, audit, and notifications. The latest migrations add billing workflows (`0006_billing_transactions.sql`) and public contact inquiries (`0007_contact_inquiries.sql`).
 - First-run workspace setup, bcrypt password hashes (legacy PBKDF2 hashes upgrade after successful sign-in), expiring D1-backed sessions, HttpOnly cookie authentication, and server-side logout/revocation.
 - Public registration, duplicate-email rejection, optional email verification, single-use time-limited password-reset links, and KV-backed login throttling.
-- Dashboard, sales, purchases, inventory, customers, suppliers, accounts, users, categories, expenses, invoices, payments, stores, eCommerce orders, notifications, subscriptions, settings, and reports are navigable and backed by scoped API list/create or report endpoints where applicable.
+- Dashboard totals and recent activity are queried from scoped D1 records. Sales and purchase workflows support transaction creation, editing, voiding, history, payment recording, and invoice preview.
+- Customer and supplier records support create/edit/deactivate and transaction history. User administration supports role/status updates and session revocation.
 - POS sales and purchases use D1 batches for document lines, stock movements, invoices (sales), and GST records. Sales check stock before posting.
 - Product and inventory management supports scoped create/list/edit/deactivate, category/price/stock filters, purchase/selling/discount prices, barcode and unit data, R2 image uploads, stock adjustments/history, low/out-of-stock alerts, and inventory valuation. Product catalog writes are restricted to business owners and administrators; a D1 trigger prevents negative stock movements.
-- Razorpay order creation, server-side signature verification, signed webhooks, idempotency keys, gateway amount/order checks, and payment capture journal entries.
-- Frontend buttons that require authentication prompt for sign-in; reports can be downloaded as CSV. The dashboard does not invent financial data.
+- Razorpay order creation, server-side signature verification, signed webhooks, idempotency keys, gateway amount/order checks, and payment capture synchronization with invoices and transaction balances.
+- Transaction payments post balanced journal entries; edits and voids use compensating entries. Invoice preview supports browser printing and PDF download.
+- Retired Settings, Notifications, eCommerce, Stores, and Subscription destinations are not shown in the application sidebar. Reports can be downloaded as CSV, and the dashboard does not invent financial data.
 
-This is a functioning development foundation, not a production-complete accounting ERP. Before live business use, finish and independently test balanced accounting posting for sales/purchases/expenses and gateway settlement fees, refund/reconciliation workflows, PDF/file delivery, edit/archive/role-permission administration, GST return compliance, and concurrency-safe stock reservation. Razorpay checkout UI and end-to-end live Razorpay testing also require valid Razorpay test credentials. Do not treat reports as statutory filings without accountant review.
+This is a functioning development foundation, not a production-complete accounting ERP. Before live business use, independently test full accounting and GST workflows, gateway settlement-fee postings, refund/reconciliation workflows, PDF/file delivery, role-permission administration, and concurrency under real workloads. Razorpay checkout and end-to-end testing require valid Razorpay test credentials. Do not treat reports as statutory filings without accountant review.
 
 ## Local development
 
@@ -21,7 +25,9 @@ This is a functioning development foundation, not a production-complete accounti
 2. The D1 database/account identifiers are already set in `backend/wrangler.jsonc`. Local Wrangler uses a simulated D1; it does not connect to your remote account.
 3. Keep `backend/.dev.vars` local and untracked. Set a random `SESSION_SECRET` (at least 32 characters). Add Resend test credentials (`RESEND_API_KEY`, `EMAIL_FROM`) to enable verification/password reset email delivery. Add Razorpay test credentials only if testing the gateway.
 4. Run the backend with `npm run dev`. Startup applies pending migrations to Wrangler's local D1 emulator before listening. `npm run db:migrate:local` remains available to apply migrations manually.
-5. From `frontend`, run `npm install` and `npm run dev`. Vite proxies `/api` requests to `http://localhost:8787`.
+5. From `frontend`, run `npm install` and `npm run dev`. Vite proxies `/api` requests to the local Worker at `http://127.0.0.1:8787`.
+
+Check `GET /api/health` for the Worker and local D1 connection status.
 
 ## Frontend API configuration
 
@@ -37,7 +43,9 @@ On an empty database, the app offers first-run business/store/owner setup. Publi
 
 New passwords use bcrypt (12 rounds), with a maximum of 72 UTF-8 bytes. Existing PBKDF2 hashes upgrade to bcrypt after successful sign-in when the password fits that limit. The Worker CPU budget is set to 1,000 ms for password hashing; deploy on a Workers plan that supports that CPU limit.
 
-Run `npm run db:migrate:local` after pulling schema updates. The authentication migrations add email verification and one-use password reset token tables; product migration `0005_product_management.sql` adds catalog fields, image metadata, stock notes, and the negative-stock guard. Apply migrations remotely only when authorized.
+Run `npm run db:migrate:local` after pulling schema updates. Authentication migrations add email verification and one-use password reset token tables; product migration `0005_product_management.sql` adds catalog fields, image metadata, stock notes, and the negative-stock guard; billing migration `0006_billing_transactions.sql` adds transaction contacts, payment fields, invoice links, idempotency, and business profile fields; `0007_contact_inquiries.sql` adds public contact-form submissions. Apply migrations remotely only when authorized.
+
+Sales and purchase transactions are created through the authenticated transaction API and require an `Idempotency-Key` header. The API calculates totals, checks store-scoped stock, and batches transaction, invoice, payment, stock, journal, and audit writes. Invoice records can be searched and previewed from the Bills area; printing uses the browser print dialog and PDF download is generated client-side. Configure business address, contact details, and logo in the business profile for invoice branding.
 
 ## Deploying to Cloudflare
 
